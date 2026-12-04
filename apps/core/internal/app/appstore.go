@@ -9,6 +9,7 @@ type AppStore struct {
 	Proxy               string `json:"proxy"`
 	UseProxy            bool   `json:"useProxy"`
 	DeleteSegments      bool   `json:"deleteSegments"`
+	ResumeOnStartup     bool   `json:"resumeOnStartup"`
 	OpenInNewWindow     bool   `json:"openInNewWindow"`
 	BlockAds            bool   `json:"blockAds"`
 	Theme               string `json:"theme"`
@@ -41,6 +42,7 @@ func DefaultAppStore() AppStore {
 		Proxy:               "",
 		UseProxy:            false,
 		DeleteSegments:      true,
+		ResumeOnStartup:     true,
 		OpenInNewWindow:     false,
 		BlockAds:            true,
 		Theme:               "system",

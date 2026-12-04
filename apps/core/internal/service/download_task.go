@@ -657,6 +657,54 @@ func (s *DownloadTaskService) FailDownload(id int64, err error) error {
 	return updateErr
 }
 
+// ResumeInterruptedDownloads re-enqueues persisted tasks that a Core restart
+// interrupted. Tasks whose private credentials are gone are marked failed with
+// the sanitized credentials_expired code instead of silently disappearing; the
+// user has to reopen the source page to supply fresh headers.
+// It returns how many tasks were resumed and how many need credentials.
+func (s *DownloadTaskService) ResumeInterruptedDownloads(localPath string, deleteSegments bool) (int, int, error) {
+	tasks, err := s.repo.FindByStatus([]string{"pending", "downloading"})
+	if err != nil {
+		return 0, 0, err
+	}
+
+	resumed, blocked := 0, 0
+	for _, video := range tasks {
+		if s.IsScheduled(video.ID) {
+			continue
+		}
+		required, available, _ := s.AuthenticationStatus(video)
+		if required && !available {
+			if err := s.FailDownloadWithCode(video.ID, core.ErrCredentialsExpired); err != nil {
+				return resumed, blocked, err
+			}
+			blocked++
+			continue
+		}
+		if err := s.startDownload(context.Background(), video.ID, "", localPath, deleteSegments, nil, false, false); err != nil {
+			if errors.Is(err, ErrDownloadQueueUnavailable) {
+				return resumed, blocked, err
+			}
+			// A task that cannot be restarted must not stay "pending" forever.
+			if failErr := s.FailDownloadWithCode(video.ID, err); failErr != nil {
+				return resumed, blocked, failErr
+			}
+			continue
+		}
+		resumed++
+	}
+	return resumed, blocked, nil
+}
+
+// FailDownloadWithCode persists a classified failure without a live error.
+func (s *DownloadTaskService) FailDownloadWithCode(id int64, err error) error {
+	s.taskMu.Lock()
+	defer s.taskMu.Unlock()
+	failure := core.DescribeDownloadFailure(err)
+	_, updateErr := s.repo.Update(id, map[string]any{"status": "failed", "lastErrorCode": failure.Code})
+	return updateErr
+}
+
 // taskScratchDirectory resolves where the downloader keeps unfinished files
 // for one task. fallbackDir is only used when the runtime config is absent.
 func (s *DownloadTaskService) taskScratchDirectory(video *db.Video, fallbackDir string) (string, error) {
