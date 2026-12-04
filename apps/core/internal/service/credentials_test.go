@@ -65,3 +65,19 @@ func TestExpiredRuntimeHeadersAreDroppedWhenIdle(t *testing.T) {
 		t.Fatal("expired credentials of an idle task were kept")
 	}
 }
+
+func TestGetDownloadTaskExposesPersistedFailureCode(t *testing.T) {
+	svc, videoRepo, downloader := newTestService(t)
+	video := createVideo(t, videoRepo, "failed-task", "failed", false)
+	if _, err := videoRepo.Update(video.ID, map[string]any{"lastErrorCode": "credentials_expired"}); err != nil {
+		t.Fatalf("update failure code: %v", err)
+	}
+
+	record, err := svc.GetDownloadTask(video.ID, downloader.config.localDir)
+	if err != nil {
+		t.Fatalf("get task: %v", err)
+	}
+	if record.FailureCode != "credentials_expired" {
+		t.Fatalf("failureCode = %q, want credentials_expired", record.FailureCode)
+	}
+}

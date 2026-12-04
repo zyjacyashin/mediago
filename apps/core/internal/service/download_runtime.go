@@ -180,6 +180,7 @@ type DownloadAuthentication struct {
 
 // captureRuntime is called while taskMu protects the persisted task snapshot.
 func (s *DownloadTaskService) captureRuntime(record *DownloadTaskWithFile) {
+	record.FailureCode = record.Video.LastErrorCode
 	record.Runtime, _ = s.RuntimeTask(record.ID)
 	record.Authentication.Required, record.Authentication.Available, record.Authentication.ExpiresAt = s.AuthenticationStatus(record.Video)
 }
