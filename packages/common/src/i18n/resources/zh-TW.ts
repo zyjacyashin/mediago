@@ -188,6 +188,7 @@ export const zhTW = {
   downloadMode: "下載模式",
   actions: "操作",
   downloadStarted: "下載已開始",
+  downloadStartFailed: "無法啟動下載，請稍後重試",
   parsePreview: "解析預覽",
   validCount: "{{count}} 條有效",
   invalidCount: "{{count}} 條無效",

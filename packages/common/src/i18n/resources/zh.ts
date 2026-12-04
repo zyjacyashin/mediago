@@ -188,6 +188,7 @@ export const zh = {
   downloadMode: "下载模式",
   actions: "操作",
   downloadStarted: "下载已开始",
+  downloadStartFailed: "无法启动下载，请稍后重试",
   parsePreview: "解析预览",
   validCount: "{{count}} 条有效",
   invalidCount: "{{count}} 条无效",

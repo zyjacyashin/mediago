@@ -20,6 +20,16 @@ function applyLanguageHeader(config: InternalAxiosRequestConfig) {
  * Initialize http instance with Go Core base URL.
  * Called once from App.tsx after discovering the core URL.
  */
+function annotateApiError(error: Error, body: unknown, status?: number) {
+  const annotated = error as Error & { errorCode?: string; status?: number };
+  if (body && typeof body === "object") {
+    const errorCode = (body as { errorCode?: unknown }).errorCode;
+    if (typeof errorCode === "string") annotated.errorCode = errorCode;
+  }
+  if (typeof status === "number") annotated.status = status;
+  return annotated;
+}
+
 export function setupHttp(baseURL: string) {
   http.defaults.baseURL = baseURL;
 }
@@ -45,7 +55,13 @@ http.interceptors.response.use(
       if (res.code === 401 && !shouldSkipAuthRedirect(response.config)) {
         window.location.pathname = "/signin";
       }
-      return Promise.reject(new Error(res.message || i18n.t("unknownError")));
+      return Promise.reject(
+        annotateApiError(
+          new Error(res.message || i18n.t("unknownError")),
+          res,
+          typeof res.code === "number" ? res.code : undefined,
+        ),
+      );
     }
     // Non-standard response (e.g. raw data), return as-is
     return res;
@@ -66,7 +82,9 @@ http.interceptors.response.use(
     // "Request failed with status code XXX".
     const serverMessage = resp?.data?.message;
     if (typeof serverMessage === "string" && serverMessage.length > 0) {
-      return Promise.reject(new Error(serverMessage));
+      return Promise.reject(
+        annotateApiError(new Error(serverMessage), resp.data, resp.status),
+      );
     }
     return Promise.reject(error);
   },

@@ -26,7 +26,8 @@ interface Props {
   onPlay: () => void;
   onRefresh: () => void;
   onSelect: () => void;
-  onStart: () => void;
+  /** restart=false continues from unfinished segments; true downloads again. */
+  onStart: (restart: boolean) => void;
   onStop: () => void;
   isStoppingRecording?: boolean;
   task: DownloadTaskWithFile;
@@ -74,16 +75,25 @@ export function TaskActionsMenu({
           <ListChecks />
           {t("select")}
         </DropdownMenuItem>
-        {canRestart ? (
-          <DropdownMenuItem onClick={onStart}>
+        {task.status === DownloadStatus.Failed ? (
+          <>
+            <DropdownMenuItem onClick={() => onStart(false)}>
+              <Download />
+              {task.isLive ? t("recordAgain") : t("continueDownload")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onStart(true)}>
+              <RefreshCw />
+              {t("redownload")}
+            </DropdownMenuItem>
+          </>
+        ) : canRestart ? (
+          <DropdownMenuItem onClick={() => onStart(false)}>
             <Download />
-            {task.status === DownloadStatus.Failed
-              ? t("redownload")
-              : task.status === DownloadStatus.Stopped
-                ? task.isLive
-                  ? t("recordAgain")
-                  : t("continueDownload")
-                : t("download")}
+            {task.status === DownloadStatus.Stopped
+              ? task.isLive
+                ? t("recordAgain")
+                : t("continueDownload")
+              : t("download")}
           </DropdownMenuItem>
         ) : null}
         {task.status === DownloadStatus.Downloading ? (

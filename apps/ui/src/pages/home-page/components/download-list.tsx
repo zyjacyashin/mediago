@@ -1,4 +1,4 @@
-import { DownloadFilter, DownloadStatus } from "@mediago/common";
+import { DownloadFilter } from "@mediago/common";
 import { useMemoizedFn } from "ahooks";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -99,8 +99,21 @@ export function DownloadTaskList({
   const onStartDownload = useMemoizedFn(
     async (task: DownloadTaskDetails, restart = false) => {
       if (task.remoteOffline) return;
-      if (task.origin === "docker") await startDockerDownload(task.id);
-      else await startDownload(task.id, restart);
+      try {
+        if (task.origin === "docker")
+          await startDockerDownload(task.id, restart);
+        else await startDownload(task.id, restart);
+      } catch (error) {
+        const errorCode = (error as { errorCode?: string } | null)?.errorCode;
+        toast.add({
+          title:
+            errorCode === "credentials_expired"
+              ? t("credentialsExpired")
+              : t("downloadStartFailed"),
+          type: "error",
+        });
+        return;
+      }
       toast.add({ title: t("downloadStarted"), type: "success" });
       await mutate();
     },
@@ -175,8 +188,8 @@ export function DownloadTaskList({
     const results = await Promise.allSettled(
       selectedTasks.map((task) =>
         task.origin === "docker"
-          ? startDockerDownload(task.id)
-          : startDownload(task.id, task.status === DownloadStatus.Failed),
+          ? startDockerDownload(task.id, false)
+          : startDownload(task.id, false),
       ),
     );
     const failed = results.filter(

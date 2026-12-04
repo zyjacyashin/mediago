@@ -197,6 +197,7 @@ export const en = {
   downloadMode: "Download mode",
   actions: "Actions",
   downloadStarted: "Download started",
+  downloadStartFailed: "Could not start the download. Please try again.",
   parsePreview: "Parse preview",
   validCount: "{{count}} valid",
   invalidCount: "{{count}} invalid",

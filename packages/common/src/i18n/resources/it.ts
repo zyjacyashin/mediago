@@ -197,6 +197,7 @@ export const it = {
   downloadMode: "Modalità di download",
   actions: "Azioni",
   downloadStarted: "Download avviato",
+  downloadStartFailed: "Impossibile avviare il download. Riprova.",
   parsePreview: "Anteprima analisi",
   validCount: "{{count}} validi",
   invalidCount: "{{count}} non validi",

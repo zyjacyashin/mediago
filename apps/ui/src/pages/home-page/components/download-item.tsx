@@ -13,6 +13,7 @@ import {
   Pause,
   Pencil,
   Network,
+  RotateCcw,
   Square,
   SquareTerminal,
 } from "lucide-react";
@@ -238,6 +239,23 @@ export const DownloadTaskItem = memo(function DownloadTaskItem({
       case DownloadStatus.Failed:
         if (terminalBtn) buttons.push(terminalBtn);
         buttons.push(editBtn);
+        // Retrying a failed task must keep resumable segments. Discarding them
+        // is a separate, explicit choice.
+        buttons.push(
+          <Button
+            key="continue"
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground hover:text-foreground"
+            title={task.isLive ? t("recordAgain") : t("continueDownload")}
+            aria-label={task.isLive ? t("recordAgain") : t("continueDownload")}
+            onClick={() => startWithEvent(CONTINUE_DOWNLOAD)}
+            disabled={task.remoteOffline}
+          >
+            <CircleArrowDown className="size-4" />
+          </Button>,
+        );
         buttons.push(
           <Button
             key="redownload"
@@ -250,7 +268,7 @@ export const DownloadTaskItem = memo(function DownloadTaskItem({
             onClick={() => startWithEvent(RESTART_DOWNLOAD)}
             disabled={task.remoteOffline}
           >
-            <CircleArrowDown className="size-4" />
+            <RotateCcw className="size-4" />
           </Button>,
         );
         break;
@@ -619,15 +637,14 @@ export const DownloadTaskItem = memo(function DownloadTaskItem({
                 disabled={task.remoteOffline}
                 disablePlay={task.origin === "docker"}
                 onSelect={() => onSelect(task)}
-                onStart={() =>
+                onStart={(restart) =>
                   startWithEvent(
-                    task.status === DownloadStatus.Failed
+                    (task.status === DownloadStatus.Stopped && task.isLive) ||
+                      restart
                       ? RESTART_DOWNLOAD
-                      : task.status === DownloadStatus.Stopped
-                        ? task.isLive
-                          ? RESTART_DOWNLOAD
-                          : CONTINUE_DOWNLOAD
-                        : DOWNLOAD_NOW,
+                      : task.status === DownloadStatus.Ready
+                        ? DOWNLOAD_NOW
+                        : CONTINUE_DOWNLOAD,
                   )
                 }
                 isStoppingRecording={isStoppingRecording}
