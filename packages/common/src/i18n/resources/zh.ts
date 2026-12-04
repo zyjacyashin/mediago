@@ -47,6 +47,7 @@ export const zh = {
   downloadSuccess: "成功",
   downloadFailed: "失败",
   credentialsExpired: "凭据已失效，请重新打开来源页面",
+  resuming: "续传中",
   dependencyMissing:
     "缺少 {{dependency}} 依赖。请运行 `task setup`，并使用 `task doctor` 检查环境。",
   downloadPause: "暂停",

@@ -49,4 +49,7 @@ type UpdateIsLiveReq struct {
 type StartDownloadReq struct {
 	LocalPath      string `json:"localPath"`
 	DeleteSegments bool   `json:"deleteSegments"`
+	// Restart discards unfinished segments from a previous attempt. When false
+	// the downloader continues where the previous attempt stopped.
+	Restart bool `json:"restart"`
 }

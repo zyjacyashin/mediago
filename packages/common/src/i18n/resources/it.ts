@@ -48,6 +48,7 @@ export const it = {
   downloadSuccess: "Download completato",
   downloadFailed: "Download non riuscito",
   credentialsExpired: "Credenziali scadute; riapri la pagina di origine",
+  resuming: "Ripresa",
   dependencyMissing:
     "Manca {{dependency}}. Esegui 'task setup' e verifica con 'task doctor'.",
   downloadPause: "Download in pausa",

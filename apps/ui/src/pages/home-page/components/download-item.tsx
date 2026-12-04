@@ -58,7 +58,7 @@ interface Props {
   onSelectChange: (task: DownloadTaskDetails) => void;
   onSelect: (task: DownloadTaskDetails) => void;
   selected: boolean;
-  onStartDownload: (task: DownloadTaskDetails) => void;
+  onStartDownload: (task: DownloadTaskDetails, restart?: boolean) => void;
   onStopDownload: (task: DownloadTaskDetails) => Promise<void> | void;
   onContextMenu: (task: DownloadTaskDetails) => void;
   onDelete: (task: DownloadTaskDetails) => void;
@@ -101,11 +101,13 @@ export const DownloadTaskItem = memo(function DownloadTaskItem({
     }
   });
 
-  const startWithEvent = useMemoizedFn((eventName: string) => {
-    if (task.remoteOffline) return;
-    onStartDownload(task);
-    tdApp.onEvent(eventName);
-  });
+  const startWithEvent = useMemoizedFn(
+    (eventName: string, restart?: boolean) => {
+      if (task.remoteOffline) return;
+      onStartDownload(task, restart ?? eventName === RESTART_DOWNLOAD);
+      tdApp.onEvent(eventName);
+    },
+  );
 
   const stopTask = useMemoizedFn(async () => {
     try {
@@ -367,7 +369,9 @@ export const DownloadTaskItem = memo(function DownloadTaskItem({
                 ? t("endingRecording")
                 : task.isLive
                   ? t("recording")
-                  : t("downloading")
+                  : task.resumed
+                    ? t("resuming")
+                    : t("downloading")
             }
             variant="brand"
           />,

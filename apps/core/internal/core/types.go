@@ -174,6 +174,7 @@ type DownloadParams struct {
 	ProxyMode     string       `json:"proxyMode,omitempty"`
 	ProxyURL      string       `json:"proxyUrl,omitempty"`
 	ResolvedProxy *string      `json:"-"`
+	Resumed       bool         `json:"-"` // an earlier attempt left segments the downloader will reuse
 }
 
 // ProgressEvent is a progress update event
@@ -203,6 +204,7 @@ type TaskInfo struct {
 	Percent       float64          `json:"percent"`                 // completion percentage
 	Speed         string           `json:"speed"`                   // download speed
 	IsLive        bool             `json:"isLive"`                  // whether this is a live stream
+	Resumed       bool             `json:"resumed,omitempty"`       // continuing an interrupted download
 	StartedAt     *time.Time       `json:"startedAt,omitempty"`     // actual task execution start time
 	StopRequested bool             `json:"stopRequested,omitempty"`
 	Failure       *DownloadFailure `json:"failure,omitempty"`

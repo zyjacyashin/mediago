@@ -231,9 +231,13 @@ func (h *DownloadHandler) Start(c *gin.Context) {
 		}
 	}
 
-	if err := h.svc.StartDownload(id, req.LocalPath, req.DeleteSegments); err != nil {
+	if err := h.svc.StartDownloadMode(id, req.LocalPath, req.DeleteSegments, req.Restart); err != nil {
 		if errors.Is(err, repo.ErrVideoNotFound) {
 			writeDownloadNotFound(c, id)
+			return
+		}
+		if errors.Is(err, service.ErrRuntimeHeadersExpired) {
+			writeErrorResponse(c, http.StatusConflict, "credentials_expired", err.Error())
 			return
 		}
 		logger.Error("Failed to start download", zap.Error(err))

@@ -70,6 +70,7 @@ export interface DownloadProgress {
   isLive: boolean;
   startedAt?: string;
   status: DownloadStatus;
+  resumed?: boolean;
 }
 
 export enum DownloadType {
@@ -149,6 +150,8 @@ export interface DownloadTaskWithFile extends DownloadTask {
   files?: string[];
   /** Sanitized diagnostic persisted for a failed task (for example "credentials_expired"). */
   failureCode?: string;
+  /** The running downloader is reusing segments from an interrupted attempt. */
+  resumed?: boolean;
 }
 
 export type TaskOrigin = "local" | "docker";

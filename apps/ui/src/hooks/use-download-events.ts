@@ -121,9 +121,15 @@ export function applyProgressToTaskCache(
     if (!progressItem) return item;
     const status = DownloadStatus.Downloading;
     const isLive = item.isLive === true || progressItem.isLive;
-    if (item.status === status && item.isLive === isLive) return item;
+    const resumed = progressItem.resumed === true;
+    if (
+      item.status === status &&
+      item.isLive === isLive &&
+      item.resumed === resumed
+    )
+      return item;
     changed = true;
-    return { ...item, status, isLive };
+    return { ...item, status, isLive, resumed };
   });
 
   return changed ? { ...current, list } : current;
@@ -152,6 +158,7 @@ export function useDownloadEvents() {
           id: item.id,
           isLive: item.isLive,
           startedAt: item.startedAt,
+          resumed: item.resumed,
         })),
       );
       return mutate<DownloadTaskResponse>(

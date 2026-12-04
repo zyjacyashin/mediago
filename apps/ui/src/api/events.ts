@@ -230,6 +230,7 @@ interface TaskListResponse {
     isLive: boolean;
     startedAt?: string;
     status: string;
+    resumed?: boolean;
   }>;
   total: number;
 }
@@ -274,6 +275,7 @@ async function pollProgress() {
         isLive: t.isLive || false,
         startedAt: t.startedAt,
         status: t.status,
+        resumed: t.resumed === true,
       }));
       dispatchDownload({ type: "progress", data: progress });
     }

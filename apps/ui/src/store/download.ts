@@ -15,6 +15,7 @@ interface DownloadEvent {
   id: number;
   isLive: boolean;
   startedAt?: string;
+  resumed?: boolean;
 }
 
 interface DownloadStore {
@@ -63,6 +64,7 @@ export const useDownloadStore = create<DownloadStore & Actions>()(
             percent: percent.toString(),
             speed: formatDownloadSpeed(item.speed),
             startedAt: item.startedAt ?? previous?.startedAt,
+            resumed: item.resumed ?? previous?.resumed,
           };
         });
 

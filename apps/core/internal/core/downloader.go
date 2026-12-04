@@ -635,6 +635,9 @@ func (d *DownloaderSvc) Download(ctx context.Context, p DownloadParams, cb Callb
 		return DownloadResult{}, errors.Join(ErrInvalidDownloadProxy, errors.New("direct file downloads require an HTTP proxy"))
 	}
 	p.ResolvedProxy = &proxy
+	if p.Resumed && cb.OnMessage != nil {
+		cb.OnMessage(MessageEvent{ID: p.ID, Message: "Resuming download from segments left by the previous attempt"})
+	}
 	logger.Info("Starting download task",
 		zap.String("id", string(p.ID)),
 		zap.String("type", string(p.Type)),

@@ -1,4 +1,4 @@
-import { DownloadFilter } from "@mediago/common";
+import { DownloadFilter, DownloadStatus } from "@mediago/common";
 import { useMemoizedFn } from "ahooks";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -96,13 +96,15 @@ export function DownloadTaskList({
     return selected.length === selectableCount ? true : "indeterminate";
   }, [data, selected.length]);
 
-  const onStartDownload = useMemoizedFn(async (task: DownloadTaskDetails) => {
-    if (task.remoteOffline) return;
-    if (task.origin === "docker") await startDockerDownload(task.id);
-    else await startDownload(task.id);
-    toast.add({ title: t("downloadStarted"), type: "success" });
-    await mutate();
-  });
+  const onStartDownload = useMemoizedFn(
+    async (task: DownloadTaskDetails, restart = false) => {
+      if (task.remoteOffline) return;
+      if (task.origin === "docker") await startDockerDownload(task.id);
+      else await startDownload(task.id, restart);
+      toast.add({ title: t("downloadStarted"), type: "success" });
+      await mutate();
+    },
+  );
 
   const onStopDownload = useMemoizedFn(async (task: DownloadTaskDetails) => {
     if (task.remoteOffline) return;
@@ -174,7 +176,7 @@ export function DownloadTaskList({
       selectedTasks.map((task) =>
         task.origin === "docker"
           ? startDockerDownload(task.id)
-          : startDownload(task.id),
+          : startDownload(task.id, task.status === DownloadStatus.Failed),
       ),
     );
     const failed = results.filter(
