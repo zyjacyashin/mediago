@@ -27,11 +27,16 @@ export const createDownloadTasks = (
   startDownload?: boolean,
 ): Promise<Video[]> => http.post("/api/downloads", { tasks, startDownload });
 
-export const startDownload = (id: number): Promise<void> => {
+/**
+ * Starts a task. When `restart` is false the backend keeps the segments a
+ * previous attempt downloaded; when true it discards them first.
+ */
+export const startDownload = (id: number, restart = false): Promise<void> => {
   const { local, deleteSegments } = useAppStore.getState();
   return http.post(`/api/downloads/${id}/start`, {
     localPath: local,
     deleteSegments,
+    restart,
   });
 };
 

@@ -108,6 +108,8 @@ func (s *Server) setupQueueCallbacks() {
 		// Update database status
 		if s.downloadService != nil {
 			if dbID, parseErr := strconv.ParseInt(string(id), 10, 64); parseErr == nil {
+				// Give the user a full credential TTL after a failure.
+				s.downloadService.RefreshRuntimeHeaders(dbID)
 				if updateErr := s.downloadService.FailDownload(dbID, err); updateErr != nil {
 					logger.Warn("Failed to update DB status on failed",
 						zap.String("id", string(id)),
@@ -143,6 +145,7 @@ func (s *Server) setupQueueCallbacks() {
 		// Update database status
 		if s.downloadService != nil {
 			if dbID, err := strconv.ParseInt(string(id), 10, 64); err == nil {
+				s.downloadService.RefreshRuntimeHeaders(dbID)
 				if err := s.downloadService.SetStatus([]int64{dbID}, "stopped"); err != nil {
 					logger.Warn("Failed to update DB status on stopped",
 						zap.String("id", string(id)),

@@ -124,6 +124,7 @@ func (q *TaskQueue) Enqueue(p DownloadParams) TaskStatus {
 		Percent: 0,
 		Speed:   "",
 		IsLive:  false,
+		Resumed: p.Resumed,
 	}
 
 	if len(q.active) < q.maxRunner {

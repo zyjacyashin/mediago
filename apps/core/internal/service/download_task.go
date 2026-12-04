@@ -56,6 +56,11 @@ type DownloadTaskWithFile struct {
 	Files          []string               `json:"files,omitempty"`
 	Runtime        *core.TaskInfo         `json:"-"`
 	Authentication DownloadAuthentication `json:"-"`
+	// FailureCode is the sanitized diagnostic persisted for a failed task.
+	FailureCode string `json:"failureCode,omitempty"`
+	// Resumed reports whether the running downloader is reusing segments from
+	// an interrupted attempt.
+	Resumed bool `json:"resumed,omitempty"`
 }
 
 // PaginatedResult holds the paginated result.
@@ -459,15 +464,23 @@ func (s *DownloadTaskService) resolveTaskFiles(item *db.Video, localPath string,
 	return false, "", nil, nil
 }
 
-// StartDownload starts a download task.
+// StartDownload starts a download task. Unfinished segments from a previous
+// attempt are kept so the downloader can continue where it stopped.
 func (s *DownloadTaskService) StartDownload(taskID int64, localPath string, deleteSegments bool) error {
-	return s.startDownload(context.Background(), taskID, "", localPath, deleteSegments, nil, false)
+	return s.startDownload(context.Background(), taskID, "", localPath, deleteSegments, nil, false, false)
+}
+
+// StartDownloadMode starts a download task and distinguishes the user's two
+// intents: restart=false continues from the segments left by a previous
+// attempt, restart=true discards them and downloads from the beginning.
+func (s *DownloadTaskService) StartDownloadMode(taskID int64, localPath string, deleteSegments, restart bool) error {
+	return s.startDownload(context.Background(), taskID, "", localPath, deleteSegments, nil, false, restart)
 }
 
 // StartDownloadWithRuntimeHeaders starts a task with ephemeral request headers.
 // Private headers stay in expiring task memory; only allowlisted headers persist.
 func (s *DownloadTaskService) StartDownloadWithRuntimeHeaders(taskID int64, expectedURL, localPath string, deleteSegments bool, runtimeHeaders []string) error {
-	return s.startDownload(context.Background(), taskID, expectedURL, localPath, deleteSegments, runtimeHeaders, false)
+	return s.startDownload(context.Background(), taskID, expectedURL, localPath, deleteSegments, runtimeHeaders, false, false)
 }
 
 // StartDownloadIfNeeded preserves completed tasks with an existing output and
@@ -479,10 +492,10 @@ func (s *DownloadTaskService) StartDownloadIfNeeded(taskID int64, expectedURL, l
 // StartDownloadIfNeededWithContext observes cancellation before accepting work.
 // Once queued, the worker has its own lifetime and is stopped with StopDownload.
 func (s *DownloadTaskService) StartDownloadIfNeededWithContext(ctx context.Context, taskID int64, expectedURL, localPath string, deleteSegments bool, runtimeHeaders []string) error {
-	return s.startDownload(ctx, taskID, expectedURL, localPath, deleteSegments, runtimeHeaders, true)
+	return s.startDownload(ctx, taskID, expectedURL, localPath, deleteSegments, runtimeHeaders, true, false)
 }
 
-func (s *DownloadTaskService) startDownload(ctx context.Context, taskID int64, expectedURL, localPath string, deleteSegments bool, runtimeHeaders []string, preserveCompleted bool) error {
+func (s *DownloadTaskService) startDownload(ctx context.Context, taskID int64, expectedURL, localPath string, deleteSegments bool, runtimeHeaders []string, preserveCompleted, restart bool) error {
 	s.taskMu.Lock()
 	defer s.taskMu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -531,7 +544,19 @@ func (s *DownloadTaskService) startDownload(ctx context.Context, taskID int64, e
 		return err
 	}
 
+	scratchDir, err := s.taskScratchDirectory(video, localPath)
+	if err != nil {
+		return err
+	}
+	if restart {
+		if err := core.ClearTaskScratchDirectory(scratchDir); err != nil {
+			return err
+		}
+		scratchDir = ""
+	}
+
 	params := downloadParamsForVideo(video, taskID)
+	params.Resumed = core.TaskScratchFileCount(scratchDir) > 0
 	if runtimeHeaders != nil {
 		params.Headers = mergeDownloadHeaders(params.Headers, runtimeHeaders)
 	}
@@ -633,6 +658,78 @@ func (s *DownloadTaskService) FailDownload(id int64, err error) error {
 	failure := core.DescribeDownloadFailure(err)
 	_, updateErr := s.repo.Update(id, map[string]any{"status": "failed", "lastErrorCode": failure.Code})
 	return updateErr
+}
+
+// ResumeInterruptedDownloads re-enqueues persisted tasks that a Core restart
+// interrupted. Tasks whose private credentials are gone are marked failed with
+// the sanitized credentials_expired code instead of silently disappearing; the
+// user has to reopen the source page to supply fresh headers.
+// It returns how many tasks were resumed and how many need credentials.
+func (s *DownloadTaskService) ResumeInterruptedDownloads(localPath string, deleteSegments bool) (int, int, error) {
+	tasks, err := s.repo.FindByStatus([]string{"pending", "downloading"})
+	if err != nil {
+		return 0, 0, err
+	}
+
+	resumed, blocked := 0, 0
+	for _, video := range tasks {
+		if s.IsScheduled(video.ID) {
+			continue
+		}
+		required, available, _ := s.AuthenticationStatus(video)
+		if required && !available {
+			if err := s.FailDownloadWithCode(video.ID, core.ErrCredentialsExpired); err != nil {
+				return resumed, blocked, err
+			}
+			blocked++
+			continue
+		}
+		if err := s.startDownload(context.Background(), video.ID, "", localPath, deleteSegments, nil, false, false); err != nil {
+			if errors.Is(err, ErrDownloadQueueUnavailable) {
+				return resumed, blocked, err
+			}
+			// A task that cannot be restarted must not stay "pending" forever.
+			if failErr := s.FailDownloadWithCode(video.ID, err); failErr != nil {
+				return resumed, blocked, failErr
+			}
+			continue
+		}
+		resumed++
+	}
+	return resumed, blocked, nil
+}
+
+// FailDownloadWithCode persists a classified failure without a live error.
+func (s *DownloadTaskService) FailDownloadWithCode(id int64, err error) error {
+	s.taskMu.Lock()
+	defer s.taskMu.Unlock()
+	failure := core.DescribeDownloadFailure(err)
+	_, updateErr := s.repo.Update(id, map[string]any{"status": "failed", "lastErrorCode": failure.Code})
+	return updateErr
+}
+
+// taskScratchDirectory resolves where the downloader keeps unfinished files
+// for one task. fallbackDir is only used when the runtime config is absent.
+func (s *DownloadTaskService) taskScratchDirectory(video *db.Video, fallbackDir string) (string, error) {
+	defaultDir := fallbackDir
+	if s.queue != nil {
+		if cfg, ok := s.queue.DownloadConfig().(interface{ GetLocalDir() string }); ok && cfg.GetLocalDir() != "" {
+			defaultDir = cfg.GetLocalDir()
+		}
+	}
+	folder := ""
+	if video.Folder != nil {
+		folder = *video.Folder
+	}
+	return core.TaskScratchDirectory(core.DownloadType(video.Type), defaultDir, video.DownloadDir, folder, video.Name, s.isDesktopRuntime())
+}
+
+func (s *DownloadTaskService) isDesktopRuntime() bool {
+	if s.queue == nil {
+		return false
+	}
+	cfg, ok := s.queue.DownloadConfig().(interface{ IsDesktop() bool })
+	return ok && cfg.IsDesktop()
 }
 
 // CompleteDownload persists the verified primary output and success status in

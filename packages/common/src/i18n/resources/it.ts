@@ -47,6 +47,8 @@ export const it = {
   outputFiles: "{{count}} file",
   downloadSuccess: "Download completato",
   downloadFailed: "Download non riuscito",
+  credentialsExpired: "Credenziali scadute; riapri la pagina di origine",
+  resuming: "Ripresa",
   dependencyMissing:
     "Manca {{dependency}}. Esegui 'task setup' e verifica con 'task doctor'.",
   downloadPause: "Download in pausa",
@@ -195,6 +197,7 @@ export const it = {
   downloadMode: "Modalità di download",
   actions: "Azioni",
   downloadStarted: "Download avviato",
+  downloadStartFailed: "Impossibile avviare il download. Riprova.",
   parsePreview: "Anteprima analisi",
   validCount: "{{count}} validi",
   invalidCount: "{{count}} non validi",

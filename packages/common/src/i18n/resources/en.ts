@@ -48,6 +48,8 @@ export const en = {
   outputFiles: "{{count}} files",
   downloadSuccess: "Download complete",
   downloadFailed: "Download failed",
+  credentialsExpired: "Credentials expired; reopen the source page",
+  resuming: "Resuming",
   dependencyMissing:
     "{{dependency}} is missing. Run `task setup` and check with `task doctor`.",
   downloadPause: "Download paused",
@@ -195,6 +197,7 @@ export const en = {
   downloadMode: "Download mode",
   actions: "Actions",
   downloadStarted: "Download started",
+  downloadStartFailed: "Could not start the download. Please try again.",
   parsePreview: "Parse preview",
   validCount: "{{count}} valid",
   invalidCount: "{{count}} invalid",

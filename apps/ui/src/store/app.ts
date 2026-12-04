@@ -11,6 +11,7 @@ const initialState: AppStore = {
   proxy: "",
   useProxy: false,
   deleteSegments: true,
+  resumeOnStartup: true,
   openInNewWindow: false,
   theme: AppTheme.System,
   useExtension: false,

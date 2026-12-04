@@ -15,6 +15,7 @@ interface DownloadEvent {
   id: number;
   isLive: boolean;
   startedAt?: string;
+  resumed?: boolean;
 }
 
 interface DownloadStore {
@@ -63,6 +64,9 @@ export const useDownloadStore = create<DownloadStore & Actions>()(
             percent: percent.toString(),
             speed: formatDownloadSpeed(item.speed),
             startedAt: item.startedAt ?? previous?.startedAt,
+            // Reported per poll; a finished resume must clear the flag instead
+            // of keeping it for the rest of the task's life.
+            resumed: item.resumed,
           };
         });
 

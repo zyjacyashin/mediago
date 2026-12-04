@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -14,7 +15,7 @@ const RuntimeHeaderTTL = 10 * time.Minute
 const MaxRuntimeHeaderTasks = 1024
 
 var (
-	ErrRuntimeHeadersExpired    = errors.New("task credentials expired or were cleared on restart; rediscover the source or supply fresh headers")
+	ErrRuntimeHeadersExpired    = fmt.Errorf("%w: rediscover the source or supply fresh headers", core.ErrCredentialsExpired)
 	ErrDownloadQueueUnavailable = errors.New("download queue unavailable")
 	ErrDownloadURLChanged       = errors.New("download URL changed; read the task again before supplying credentials")
 )
@@ -60,14 +61,52 @@ func (s *DownloadTaskService) rememberRuntimeHeaders(id int64, url string, heade
 	}
 	expiresAt := time.Now().UTC().Add(RuntimeHeaderTTL)
 	entry := runtimeHeaderEntry{url: url, headers: slices.Clone(headers), expiresAt: expiresAt}
+	s.runtimeHeaders[id] = entry
+	s.armRuntimeHeaderExpiryLocked(id, expiresAt)
+}
+
+// armRuntimeHeaderExpiryLocked schedules the TTL check for one entry.
+// A task that is still queued or running keeps its credentials: the expiry is
+// pushed forward instead of deleting them, so a failure late in a long
+// download still leaves the full TTL window for a resume.
+// s.runtimeMu must be held.
+func (s *DownloadTaskService) armRuntimeHeaderExpiryLocked(id int64, expiresAt time.Time) {
+	entry, ok := s.runtimeHeaders[id]
+	if !ok || !entry.expiresAt.Equal(expiresAt) {
+		return
+	}
 	entry.timer = time.AfterFunc(RuntimeHeaderTTL, func() {
 		s.runtimeMu.Lock()
 		defer s.runtimeMu.Unlock()
-		if current, ok := s.runtimeHeaders[id]; ok && current.expiresAt.Equal(expiresAt) {
-			delete(s.runtimeHeaders, id)
+		current, ok := s.runtimeHeaders[id]
+		if !ok || !current.expiresAt.Equal(expiresAt) {
+			return
 		}
+		if s.IsScheduled(id) {
+			current.expiresAt = time.Now().UTC().Add(RuntimeHeaderTTL)
+			s.runtimeHeaders[id] = current
+			s.armRuntimeHeaderExpiryLocked(id, current.expiresAt)
+			return
+		}
+		delete(s.runtimeHeaders, id)
 	})
 	s.runtimeHeaders[id] = entry
+}
+
+// RefreshRuntimeHeaders restarts the TTL window for a task's credentials.
+// It is called when a task reaches a terminal state so the user can resume it
+// for a full RuntimeHeaderTTL after the failure.
+func (s *DownloadTaskService) RefreshRuntimeHeaders(id int64) {
+	s.runtimeMu.Lock()
+	defer s.runtimeMu.Unlock()
+	entry, ok := s.runtimeHeaders[id]
+	if !ok {
+		return
+	}
+	entry.timer.Stop()
+	entry.expiresAt = time.Now().UTC().Add(RuntimeHeaderTTL)
+	s.runtimeHeaders[id] = entry
+	s.armRuntimeHeaderExpiryLocked(id, entry.expiresAt)
 }
 
 func (s *DownloadTaskService) forgetRuntimeHeaders(id int64) {
@@ -119,6 +158,13 @@ func (s *DownloadTaskService) runtimeHeadersFor(id int64, url string) ([]string,
 		return nil, time.Time{}, false
 	}
 	if !time.Now().Before(entry.expiresAt) {
+		if s.IsScheduled(id) {
+			entry.timer.Stop()
+			entry.expiresAt = time.Now().UTC().Add(RuntimeHeaderTTL)
+			s.runtimeHeaders[id] = entry
+			s.armRuntimeHeaderExpiryLocked(id, entry.expiresAt)
+			return slices.Clone(entry.headers), entry.expiresAt, true
+		}
 		entry.timer.Stop()
 		delete(s.runtimeHeaders, id)
 		return nil, time.Time{}, false
@@ -134,7 +180,9 @@ type DownloadAuthentication struct {
 
 // captureRuntime is called while taskMu protects the persisted task snapshot.
 func (s *DownloadTaskService) captureRuntime(record *DownloadTaskWithFile) {
+	record.FailureCode = record.Video.LastErrorCode
 	record.Runtime, _ = s.RuntimeTask(record.ID)
+	record.Resumed = record.Runtime != nil && record.Runtime.Resumed
 	record.Authentication.Required, record.Authentication.Available, record.Authentication.ExpiresAt = s.AuthenticationStatus(record.Video)
 }
 

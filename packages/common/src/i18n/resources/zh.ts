@@ -46,6 +46,8 @@ export const zh = {
   outputFiles: "{{count}} 个文件",
   downloadSuccess: "成功",
   downloadFailed: "失败",
+  credentialsExpired: "凭据已失效，请重新打开来源页面",
+  resuming: "续传中",
   dependencyMissing:
     "缺少 {{dependency}} 依赖。请运行 `task setup`，并使用 `task doctor` 检查环境。",
   downloadPause: "暂停",
@@ -186,6 +188,7 @@ export const zh = {
   downloadMode: "下载模式",
   actions: "操作",
   downloadStarted: "下载已开始",
+  downloadStartFailed: "无法启动下载，请稍后重试",
   parsePreview: "解析预览",
   validCount: "{{count}} 条有效",
   invalidCount: "{{count}} 条无效",

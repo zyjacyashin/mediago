@@ -163,6 +163,12 @@ func runServer(rt *app.Runtime) error {
 	server.RegisterMCPRoutes(mcpManager.Handler(), func() any { return mcpManager.Status() })
 	applyMCPSettings()
 
+	if store.ResumeOnStartup {
+		server.ResumeInterruptedDownloads(cfg.LocalDir, cfg.DeleteSegments)
+	} else {
+		logger.Info("Automatic download resume on startup is disabled")
+	}
+
 	addr := cfg.Host + ":" + cfg.Port
 	gin.SetMode(cfg.GinMode)
 	logger.Infof("Starting HTTP server on %s", addr)
