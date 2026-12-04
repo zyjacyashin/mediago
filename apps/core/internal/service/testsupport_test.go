@@ -88,9 +88,14 @@ func newTestService(t *testing.T) (*DownloadTaskService, *repo.VideoRepository, 
 
 func createVideo(t *testing.T, videoRepo *repo.VideoRepository, name, status string, requiresHeaders bool) *db.Video {
 	t.Helper()
+	return createTypedVideo(t, videoRepo, name, "m3u8", status, requiresHeaders)
+}
+
+func createTypedVideo(t *testing.T, videoRepo *repo.VideoRepository, name, downloadType, status string, requiresHeaders bool) *db.Video {
+	t.Helper()
 	video, err := videoRepo.Create(&db.Video{
 		Name:                   name,
-		Type:                   "m3u8",
+		Type:                   downloadType,
 		URL:                    "https://example.test/" + name + ".m3u8",
 		Status:                 status,
 		RequiresRuntimeHeaders: requiresHeaders,

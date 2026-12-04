@@ -52,3 +52,29 @@ func TestStartDownloadModeContinueKeepsSegments(t *testing.T) {
 		t.Fatalf("continue removed existing segments: %v", err)
 	}
 }
+
+// BBDown writes the finished media into --work-dir, so restart must not treat
+// that directory as disposable scratch space.
+func TestStartDownloadModeRestartKeepsNonScratchOutputs(t *testing.T) {
+	svc, videoRepo, downloader := newTestService(t)
+	video := createTypedVideo(t, videoRepo, "bili-task", "bilibili", "failed", false)
+	taskDir := filepath.Join(downloader.config.localDir, "bili-task")
+	if err := os.MkdirAll(taskDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(taskDir, "bili-task.mp4")
+	if err := os.WriteFile(output, []byte("finished media"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.StartDownloadMode(video.ID, downloader.config.localDir, true, true); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	params := <-downloader.params
+	if params.Resumed {
+		t.Fatal("non-scratch download types must not report resume state")
+	}
+	if _, err := os.Stat(output); err != nil {
+		t.Fatalf("restart removed a finished BBDown output: %v", err)
+	}
+}

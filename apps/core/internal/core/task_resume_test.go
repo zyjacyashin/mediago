@@ -11,7 +11,7 @@ import (
 func TestTaskScratchDirectoryStaysInsideRoot(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"../escape", "a/b", "..", "task.mp4"} {
-		dir, err := TaskScratchDirectory(root, "", "", name, false)
+		dir, err := TaskScratchDirectory(TypeM3U8, root, "", "", name, false)
 		if err != nil {
 			t.Fatalf("name %q: unexpected error: %v", name, err)
 		}
@@ -24,7 +24,7 @@ func TestTaskScratchDirectoryStaysInsideRoot(t *testing.T) {
 
 func TestTaskScratchDirectoryMissingRoot(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "does-not-exist")
-	dir, err := TaskScratchDirectory(root, "", "", "task", false)
+	dir, err := TaskScratchDirectory(TypeM3U8, root, "", "", "task", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -51,7 +51,7 @@ func TestClearTaskScratchDirectoryOnlyRemovesThatTask(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dir, err := TaskScratchDirectory(root, "", "", "task.mp4", false)
+	dir, err := TaskScratchDirectory(TypeM3U8, root, "", "", "task.mp4", false)
 	if err != nil {
 		t.Fatalf("resolve scratch: %v", err)
 	}
@@ -86,5 +86,32 @@ func TestClearTaskScratchDirectoryLeavesSymlinkAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(target); err != nil {
 		t.Fatalf("symlink target was removed: %v", err)
+	}
+}
+
+func TestTaskScratchDirectoryOnlyAppliesToN_m3u8DLRETypes(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "task"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, downloadType := range []DownloadType{TypeM3U8, TypeMediago} {
+		dir, err := TaskScratchDirectory(downloadType, root, "", "", "task", false)
+		if err != nil {
+			t.Fatalf("%s: %v", downloadType, err)
+		}
+		if dir != filepath.Join(root, "task") {
+			t.Fatalf("%s: dir = %q", downloadType, dir)
+		}
+	}
+	// BBDown writes the finished file into --work-dir, and aria2/yt-dlp keep
+	// partial files next to the output; none of them owns a scratch directory.
+	for _, downloadType := range []DownloadType{TypeBilibili, TypeDirect, TypeYoutube, TypeXiaohongshu} {
+		dir, err := TaskScratchDirectory(downloadType, root, "", "", "task", false)
+		if err != nil {
+			t.Fatalf("%s: %v", downloadType, err)
+		}
+		if dir != "" {
+			t.Fatalf("%s: dir = %q, want empty", downloadType, dir)
+		}
 	}
 }

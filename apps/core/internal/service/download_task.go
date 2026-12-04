@@ -718,7 +718,7 @@ func (s *DownloadTaskService) taskScratchDirectory(video *db.Video, fallbackDir 
 	if video.Folder != nil {
 		folder = *video.Folder
 	}
-	return core.TaskScratchDirectory(defaultDir, video.DownloadDir, folder, video.Name, s.isDesktopRuntime())
+	return core.TaskScratchDirectory(core.DownloadType(video.Type), defaultDir, video.DownloadDir, folder, video.Name, s.isDesktopRuntime())
 }
 
 func (s *DownloadTaskService) isDesktopRuntime() bool {
