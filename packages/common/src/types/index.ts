@@ -310,6 +310,8 @@ export interface AppStore {
   useProxy: boolean;
   // Delete the original file after downloading
   deleteSegments: boolean;
+  // Resume downloads that a Core restart interrupted
+  resumeOnStartup: boolean;
   // A new window opens the browser
   openInNewWindow: boolean;
   mainBounds?: Rectangle;
