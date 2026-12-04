@@ -58,6 +58,9 @@ type DownloadTaskWithFile struct {
 	Authentication DownloadAuthentication `json:"-"`
 	// FailureCode is the sanitized diagnostic persisted for a failed task.
 	FailureCode string `json:"failureCode,omitempty"`
+	// Resumed reports whether the running downloader is reusing segments from
+	// an interrupted attempt.
+	Resumed bool `json:"resumed,omitempty"`
 }
 
 // PaginatedResult holds the paginated result.

@@ -64,7 +64,9 @@ export const useDownloadStore = create<DownloadStore & Actions>()(
             percent: percent.toString(),
             speed: formatDownloadSpeed(item.speed),
             startedAt: item.startedAt ?? previous?.startedAt,
-            resumed: item.resumed ?? previous?.resumed,
+            // Reported per poll; a finished resume must clear the flag instead
+            // of keeping it for the rest of the task's life.
+            resumed: item.resumed,
           };
         });
 

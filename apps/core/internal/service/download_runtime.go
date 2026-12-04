@@ -182,6 +182,7 @@ type DownloadAuthentication struct {
 func (s *DownloadTaskService) captureRuntime(record *DownloadTaskWithFile) {
 	record.FailureCode = record.Video.LastErrorCode
 	record.Runtime, _ = s.RuntimeTask(record.ID)
+	record.Resumed = record.Runtime != nil && record.Runtime.Resumed
 	record.Authentication.Required, record.Authentication.Available, record.Authentication.ExpiresAt = s.AuthenticationStatus(record.Video)
 }
 

@@ -173,6 +173,9 @@ export function useTasks(filter: DownloadFilter = DownloadFilter.list) {
           speed: eventItem?.speed || "0 B/s",
           isLive: item.isLive === true || eventItem?.isLive,
           recordingStartedAt: eventItem?.startedAt,
+          resumed:
+            item.resumed === true ||
+            (item.origin === "local" && eventItem?.resumed === true),
         };
       }),
     [eventsMap, merged.list],
