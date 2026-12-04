@@ -56,6 +56,8 @@ type DownloadTaskWithFile struct {
 	Files          []string               `json:"files,omitempty"`
 	Runtime        *core.TaskInfo         `json:"-"`
 	Authentication DownloadAuthentication `json:"-"`
+	// FailureCode is the sanitized diagnostic persisted for a failed task.
+	FailureCode string `json:"failureCode,omitempty"`
 }
 
 // PaginatedResult holds the paginated result.

@@ -147,6 +147,8 @@ export interface DownloadTaskWithFile extends DownloadTask {
   exists?: boolean;
   file?: string;
   files?: string[];
+  /** Sanitized diagnostic persisted for a failed task (for example "credentials_expired"). */
+  failureCode?: string;
 }
 
 export type TaskOrigin = "local" | "docker";

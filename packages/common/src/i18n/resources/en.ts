@@ -48,6 +48,7 @@ export const en = {
   outputFiles: "{{count}} files",
   downloadSuccess: "Download complete",
   downloadFailed: "Download failed",
+  credentialsExpired: "Credentials expired; reopen the source page",
   dependencyMissing:
     "{{dependency}} is missing. Run `task setup` and check with `task doctor`.",
   downloadPause: "Download paused",

@@ -401,6 +401,16 @@ export const DownloadTaskItem = memo(function DownloadTaskItem({
         }
         break;
       case DownloadStatus.Failed:
+        if (task.failureCode === "credentials_expired") {
+          list.push(
+            <DownloadTag
+              key="credentialsExpired"
+              text={t("credentialsExpired")}
+              variant="destructive"
+            />,
+          );
+          break;
+        }
         list.push(
           task.remoteOffline ? (
             <DownloadTag

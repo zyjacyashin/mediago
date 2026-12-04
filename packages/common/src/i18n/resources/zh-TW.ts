@@ -46,6 +46,7 @@ export const zhTW = {
   outputFiles: "{{count}} 個檔案",
   downloadSuccess: "成功",
   downloadFailed: "失敗",
+  credentialsExpired: "憑據已失效，請重新打開來源頁面",
   dependencyMissing:
     "缺少 {{dependency}} 依賴。請執行 `task setup`，並使用 `task doctor` 檢查環境。",
   downloadPause: "暫停",
