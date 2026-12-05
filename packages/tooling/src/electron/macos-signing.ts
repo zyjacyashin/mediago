@@ -32,7 +32,13 @@ export function resolveMacOSSigningSettings(options: {
   isDir: boolean;
   environment?: Readonly<NodeJS.ProcessEnv>;
 }): MacOSSigningSettings {
-  const enabled = options.platform === "darwin" && !options.isDir;
+  // Forks and local builds without an Apple Developer certificate opt out
+  // explicitly. Official distribution builds stay signed by default.
+  const allowUnsigned =
+    (options.environment ?? process.env).MEDIAGO_ALLOW_UNSIGNED?.trim() ===
+    "1";
+  const enabled =
+    options.platform === "darwin" && !options.isDir && !allowUnsigned;
   if (enabled) {
     assertMacOSSigningEnvironment(options.environment ?? process.env);
   }
