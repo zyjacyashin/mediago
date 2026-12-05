@@ -8,16 +8,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "SemVer embedded in the app and artifact names"
-        required: true
-        default: "1.0.0-fork.1"
+        description: "SemVer to build (leave empty to use the committed version)"
+        required: false
+        default: ""
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: fork-build-${{ inputs.version }}
+  group: fork-build-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -55,9 +55,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The packaging task only accepts the version committed in
+      # apps/electron/app/package.json unless a matching value is supplied.
+      - name: Resolve build version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="$INPUT_VERSION"
+          if [ -z "$version" ]; then
+            version=$(node -p "require('./apps/electron/app/package.json').version")
+          fi
+          echo "Building $version"
+          echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD_VERSION=$version" >> "$GITHUB_OUTPUT"
+        id: version
+
       - name: Apply build version
         env:
-          BUILD_VERSION: ${{ inputs.version }}
           RUN_MODE: release
         run: task ci:desktop:apply-version
 
